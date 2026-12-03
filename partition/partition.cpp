@@ -1,4 +1,4 @@
-#include "mesh.hpp"
+#include "image_mesh.hpp"
 #include "optparser.hpp"
 #include "tic_toc.hpp"
 
@@ -97,7 +97,8 @@ int main(int argc, char *argv[])
    int workers = max(1u, min(16u, thread::hardware_concurrency()));
 
    OptionsParser args(argc, argv);
-   args.AddOption(&mesh_file, "-m", "--mesh", "Mesh file to use.");
+   args.AddOption(&mesh_file, "-m", "--mesh",
+                  "Mesh file, PGM pixel mask (.pgm), or 3D NRRD voxel mask (.nrrd, .nhdr).");
    args.AddOption(&np, "-np", "--n-partitions", "Number of mesh partitions.");
    args.AddOption(&dir, "-d", "--dir", "Data directory.");
    args.AddOption(&workers, "-j", "--workers", "Workers for adjacency, KaMinPar, and rank-file output.");
@@ -129,7 +130,7 @@ int main(int argc, char *argv[])
    cout << "\n";
    tic_toc.Restart();
    cout << "Reading fine mesh... " << flush;
-   Mesh mesh(mesh_file);
+   Mesh mesh = ReadPartitionMesh(mesh_file);
    cout << "Done. " << tic_toc.RealTime() << endl;
 
    // Partition the fine mesh
