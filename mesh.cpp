@@ -12,14 +12,6 @@
 // Implementation of data type mesh
 
 #include "mesh.hpp"
-#include "point.hpp"
-#include "segment.hpp"
-#include "quadrilateral.hpp"
-#include "triangle.hpp"
-#include "tetrahedron.hpp"
-#include "hexahedron.hpp"
-#include "wedge.hpp"
-#include "pyramid.hpp"
 
 #include "sort_pairs.hpp"
 #include "text.hpp"

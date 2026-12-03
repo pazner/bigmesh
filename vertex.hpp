@@ -28,7 +28,7 @@ public:
 
    // Trivial copy constructor and trivial copy assignment operator
 
-   Vertex(real_t *xx, int64_t dim);
+   Vertex(real_t *xx, int64_t dim) { SetCoords(dim, xx); }
    Vertex(real_t x, real_t y) { coord[0] = x; coord[1] = y; coord[2] = 0.; }
    Vertex(real_t x, real_t y, real_t z)
    { coord[0] = x; coord[1] = y; coord[2] = z; }

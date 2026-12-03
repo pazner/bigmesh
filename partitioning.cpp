@@ -1,5 +1,4 @@
 #include "mesh.hpp"
-#include "tetrahedron.hpp"
 
 #include <unordered_set>
 
