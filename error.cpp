@@ -92,7 +92,7 @@ void mfem_backtrace(int64_t mode, int64_t depth)
    int64_t err_flag = unw_getcontext(&uc);
    err_flag = err_flag ? err_flag : unw_init_local(&cursor, &uc);
 
-   Array<unw_word_t> addrs(MemoryType::HOST);
+   Array<unw_word_t> addrs;
    while (unw_step(&cursor) > 0 && addrs.Size() != depth)
    {
       err_flag = err_flag ? err_flag :

@@ -12,8 +12,8 @@
 #ifndef MFEM_GEOM
 #define MFEM_GEOM
 
-#include "densemat.hpp"
-#include "intrules.hpp"
+#include "error.hpp"
+#include "globals.hpp"
 
 namespace mfem
 {
@@ -52,48 +52,6 @@ public:
    // Structure that holds constants describing the Geometries.
    template <Type Geom> struct Constants;
 
-private:
-   IntegrationRule *GeomVert[NumGeom];
-   IntegrationPoint GeomCenter[NumGeom];
-   DenseMatrix *GeomToPerfGeomJac[NumGeom];
-   DenseMatrix *PerfGeomToGeomJac[NumGeom];
-
-public:
-   Geometry();
-   ~Geometry();
-
-   /** @brief Return an IntegrationRule consisting of all vertices of the given
-       Geometry::Type, @a GeomType. */
-   const IntegrationRule *GetVertices(int64_t GeomType) const;
-
-   /// Return the center of the given Geometry::Type, @a GeomType.
-   const IntegrationPoint &GetCenter(int64_t GeomType) const
-   { return GeomCenter[GeomType]; }
-
-   /// Get a random point in the reference element specified by @a GeomType.
-   /** This method uses the function rand() for random number generation. */
-   static void GetRandomPoint(int64_t GeomType, IntegrationPoint &ip);
-
-   /// Check if the given point is inside the given reference element.
-   static bool CheckPoint(int64_t GeomType, const IntegrationPoint &ip);
-   /** @brief Check if the given point is inside the given reference element.
-       Overload for fuzzy tolerance. */
-   static bool CheckPoint(int64_t GeomType, const IntegrationPoint &ip,
-                          real_t eps);
-
-   /// Project a point @a end, onto the given Geometry::Type, @a GeomType.
-   /** Check if the @a end point is inside the reference element, if not
-       overwrite it with the point on the boundary that lies on the line segment
-       between @a beg and @a end (@a beg must be inside the element). Return
-       true if @a end is inside the element, and false otherwise. */
-   static bool ProjectPoint(int64_t GeomType, const IntegrationPoint &beg,
-                            IntegrationPoint &end);
-
-   /// Project a point @a ip, onto the given Geometry::Type, @a GeomType.
-   /** If @a ip is outside the element, replace it with the point on the
-       boundary that is closest to the original @a ip and return false;
-       otherwise, return true without changing @a ip. */
-   static bool ProjectPoint(int64_t GeomType, IntegrationPoint &ip);
 
    /// Returns true if the given @a geom is of tensor-product type (i.e. if geom
    /// is a segment, quadrilateral, or hexahedron), returns false otherwise.
@@ -271,24 +229,6 @@ template <> struct
       static const int64_t I[NumVert];
       static const int64_t J[NumEdges][2]; // {end,edge_idx}
    };
-};
-
-// Defined in fe.cpp to ensure construction after 'mfem::TriangleFE' and
-// `mfem::TetrahedronFE`.
-extern Geometry Geometries;
-
-
-class RefinedGeometry
-{
-public:
-   int64_t Times, ETimes;
-   IntegrationRule RefPts;
-   Array<int64_t> RefGeoms, RefEdges;
-   int64_t NumBdrEdges; // at the beginning of RefEdges
-   int64_t Type;
-
-   RefinedGeometry(int64_t NPts, int64_t NRefG, int64_t NRefE, int64_t NBdrE = 0) :
-      RefPts(NPts), RefGeoms(NRefG), RefEdges(NRefE), NumBdrEdges(NBdrE) {}
 };
 
 }

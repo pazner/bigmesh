@@ -25,7 +25,6 @@ Tetrahedron::Tetrahedron(const int64_t *ind, int64_t attr)
       indices[i] = ind[i];
    }
    refinement_flag = 0;
-   transform = 0;
 }
 
 Tetrahedron::Tetrahedron(int64_t ind1, int64_t ind2, int64_t ind3, int64_t ind4,
@@ -38,7 +37,6 @@ Tetrahedron::Tetrahedron(int64_t ind1, int64_t ind2, int64_t ind3, int64_t ind4,
    indices[2] = ind3;
    indices[3] = ind4;
    refinement_flag = 0;
-   transform = 0;
 }
 
 void Tetrahedron::Init(int64_t ind1, int64_t ind2, int64_t ind3, int64_t ind4,
@@ -51,7 +49,6 @@ void Tetrahedron::Init(int64_t ind1, int64_t ind2, int64_t ind3, int64_t ind4,
    indices[2] = ind3;
    indices[3] = ind4;
    refinement_flag = ref_flag;
-   transform = 0;
 }
 
 void Tetrahedron::ParseRefinementFlag(int64_t refinement_edges[2],
@@ -170,17 +167,6 @@ void Tetrahedron::GetMarkedFace(const int64_t face, int64_t *fv) const
    }
 }
 
-int64_t Tetrahedron::NeedRefinement(HashTable<Hashed2> &v_to_v) const
-{
-   if (v_to_v.FindId(indices[0], indices[1]) != -1) { return 1; }
-   if (v_to_v.FindId(indices[1], indices[2]) != -1) { return 1; }
-   if (v_to_v.FindId(indices[2], indices[0]) != -1) { return 1; }
-   if (v_to_v.FindId(indices[0], indices[3]) != -1) { return 1; }
-   if (v_to_v.FindId(indices[1], indices[3]) != -1) { return 1; }
-   if (v_to_v.FindId(indices[2], indices[3]) != -1) { return 1; }
-   return 0;
-}
-
 void Tetrahedron::SetVertices(const int64_t *ind)
 {
    for (int64_t i = 0; i < 4; i++)
@@ -286,48 +272,6 @@ void Tetrahedron::MarkEdge(const DSTable &v_to_v, const int64_t *length)
 }
 
 // static method
-void Tetrahedron::GetPointMatrix(unsigned transform, DenseMatrix &pm)
-{
-   real_t *a = &pm(0,0), *b = &pm(0,1), *c = &pm(0,2), *d = &pm(0,3);
-
-   // initialize to identity
-   a[0] = 0.0, a[1] = 0.0, a[2] = 0.0;
-   b[0] = 1.0, b[1] = 0.0, b[2] = 0.0;
-   c[0] = 0.0, c[1] = 1.0, c[2] = 0.0;
-   d[0] = 0.0, d[1] = 0.0, d[2] = 1.0;
-
-   int64_t chain[12], n = 0;
-   while (transform)
-   {
-      chain[n++] = (transform & 7) - 1;
-      transform >>= 3;
-   }
-
-   /* The transformations and orientations here match the six cases in
-      Mesh::Bisection for tetrahedra. */
-   while (n)
-   {
-#define ASGN(a, b) (a[0] = b[0], a[1] = b[1], a[2] = b[2])
-#define SWAP(a, b) for (int64_t i = 0; i < 3; i++) { std::swap(a[i], b[i]); }
-#define AVG(a, b, c) for (int64_t i = 0; i < 3; i++) { a[i] = (b[i]+c[i])*0.5; }
-
-      real_t e[3];
-      AVG(e, a, b);
-      switch (chain[--n])
-      {
-         case 0: ASGN(b, c); ASGN(c, d); break;
-         case 1: ASGN(a, c); ASGN(c, d); break;
-         case 2: ASGN(b, a); ASGN(a, d); break;
-         case 3: ASGN(a, b); ASGN(b, d); break;
-         case 4: SWAP(a, c); ASGN(b, d); break;
-         case 5: SWAP(b, c); ASGN(a, d); break;
-         default:
-            MFEM_ABORT("Invalid transform.");
-      }
-      ASGN(d, e);
-   }
-}
-
 void Tetrahedron::GetVertices(Array<int64_t> &v) const
 {
    v.SetSize(4);

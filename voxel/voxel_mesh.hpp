@@ -13,6 +13,7 @@ namespace mfem
 class VoxelMesh : public Mesh
 {
 protected:
+   Array<int64_t> boundary_side;
    double h;
    std::vector<int64_t> n;
    std::unordered_map<int64_t,int64_t> lex2idx;

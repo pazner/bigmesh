@@ -23,12 +23,11 @@ class Triangle : public Element
 protected:
    int64_t indices[3];
 
-   unsigned transform;
 
 public:
    typedef Geometry::Constants<Geometry::TRIANGLE> geom_t;
 
-   Triangle() : Element(Geometry::TRIANGLE) { transform = 0; }
+   Triangle() : Element(Geometry::TRIANGLE) { }
 
    /// Constructs triangle by specifying the indices and the attribute.
    Triangle(const int64_t *ind, int64_t attr = 1);
@@ -39,13 +38,6 @@ public:
    /// Return element's type.
    Type GetType() const override { return Element::TRIANGLE; }
 
-   /// Return 1 if the element needs refinement in order to get conforming mesh.
-   int64_t NeedRefinement(HashTable<Hashed2> &v_to_v) const override;
-
-   /** Reorder the vertices so that the longest edge is from vertex 0
-       to vertex 1. If called it should be once from the mesh constructor,
-       because the order may be used later for setting the edges. **/
-   void MarkEdge(DenseMatrix & pmat);
 
    static void MarkEdge(int64_t *indices, const DSTable &v_to_v,
                         const int64_t *length);
@@ -53,16 +45,6 @@ public:
    /// Mark the longest edge by assuming/changing the order of the vertices.
    void MarkEdge(const DSTable &v_to_v, const int64_t *length) override
    { MarkEdge(indices, v_to_v, length); }
-
-   void ResetTransform(int64_t tr) override { transform = tr; }
-   unsigned GetTransform() const override { return transform; }
-
-   /// Add 'tr' to the current chain of coarse-fine transformations.
-   void PushTransform(int64_t tr) override
-   { transform = (transform << 3) | (tr + 1); }
-
-   /// Calculate point matrix corresponding to a chain of transformations.
-   static void GetPointMatrix(unsigned transform, DenseMatrix &pm);
 
    /// Get the indices defining the vertices.
    void GetVertices(Array<int64_t> &v) const override;

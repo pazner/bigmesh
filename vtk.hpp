@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <string>
 
+#include "array.hpp"
 #include "geom.hpp"
 #include "binaryio.hpp"
 
@@ -95,100 +96,7 @@ struct VTKGeometry
    static int64_t GetOrder(int64_t vtk_geom, int64_t npoints);
 };
 
-/// Data array format for VTK and VTU files.
-enum class VTKFormat
-{
-   /// Data arrays will be written in ASCII format.
-   ASCII,
-   /// Data arrays will be written in binary format. Floating point numbers will
-   /// be output with 64 bits of precision.
-   BINARY,
-   /// Data arrays will be written in binary format. Floating point numbers will
-   /// be output with 32 bits of precision.
-   BINARY32
-};
-
-/// @brief Create the VTK element connectivity array for a given element
-/// geometry and refinement level.
-///
-/// The output array @a con will be such that, for the @a ith VTK node index,
-/// con[i] will contain the index of the corresponding node in MFEM ordering.
-void CreateVTKElementConnectivity(Array<int64_t> &con, Geometry::Type geom,
-                                  int64_t ref);
-
-/// @brief Outputs encoded binary data in the base 64 format needed by VTK.
-///
-/// The binary data will be base 64 encoded, and compressed if @a
-/// compression_level is not zero. The proper header will be prepended to the
-/// data.
-void WriteVTKEncodedCompressed(std::ostream &os, const void *bytes,
-                               uint32_t nbytes, int64_t compression_level);
-
-/// @brief Return the VTK node index of the barycentric point @a b in a
-/// triangle with refinement level @a ref.
-///
-/// The barycentric index @a b has three components, satisfying b[0] + b[1] +
-/// b[2] == ref.
-int64_t BarycentricToVTKTriangle(int64_t *b, int64_t ref);
-
-/// Determine the byte order and return either "BigEndian" or "LittleEndian"
 const char *VTKByteOrder();
-
-/// @brief Write either ASCII data to the stream or binary data to the buffer
-/// depending on the given format.
-///
-/// If @a format is VTK::ASCII, write the canonical ASCII representation of @a
-/// val to the output stream. Subnormal floating point numbers are rounded to
-/// zero. Otherwise, append its raw binary data to the byte buffer @a buf.
-///
-/// Note that there are specializations for @a uint8_t (to write as a numeric
-/// value rather than a character), and for @a float and @a double values to use
-/// the precision specified by @a format.
-template <typename T>
-void WriteBinaryOrASCII(std::ostream &os, std::vector<char> &buf, const T &val,
-                        const char *suffix, VTKFormat format)
-{
-   if (format == VTKFormat::ASCII) { os << val << suffix; }
-   else { bin_io::AppendBytes(buf, val); }
-}
-
-/// @brief Specialization of @ref WriteBinaryOrASCII for @a uint8_t to ensure
-/// ASCII output is numeric (rather than interpreting @a val as a character.)
-template <>
-void WriteBinaryOrASCII<uint8_t>(std::ostream &os, std::vector<char> &buf,
-                                 const uint8_t &val, const char *suffix,
-                                 VTKFormat format);
-
-/// @brief Specialization of @ref WriteBinaryOrASCII for @a double.
-///
-/// If @a format is equal to VTKFormat::BINARY32, @a val is converted to a @a
-/// float and written as 32 bits. Subnormals are rounded to zero in ASCII
-/// output.
-template <>
-void WriteBinaryOrASCII<double>(std::ostream &os, std::vector<char> &buf,
-                                const double &val, const char *suffix,
-                                VTKFormat format);
-
-/// @brief Specialization of @ref WriteBinaryOrASCII<T> for @a float.
-///
-/// If @a format is equal to VTKFormat::BINARY, @a val is converted to a @a
-/// double and written as 64 bits. Subnormals are rounded to zero in ASCII
-/// output.
-template <>
-void WriteBinaryOrASCII<float>(std::ostream &os, std::vector<char> &buf,
-                               const float &val, const char *suffix,
-                               VTKFormat format);
-
-/// @brief Encode in base 64 (and potentially compress) the given data, write it
-/// to the output stream (with a header) and clear the buffer.
-///
-/// @sa WriteVTKEncodedCompressed.
-void WriteBase64WithSizeAndClear(std::ostream &os, std::vector<char> &buf,
-                                 int64_t compression_level);
-
-/// @brief Returns a string defining the component labels for vector-valued data
-/// arrays for use in XML VTU files.
-std::string VTKComponentLabels(int64_t vdim);
 
 } // namespace mfem
 

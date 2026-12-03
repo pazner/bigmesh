@@ -1,3 +1,4 @@
+#include <cmath>
 // Copyright (c) 2010-2023, Lawrence Livermore National Security, LLC. Produced
 // at the Lawrence Livermore National Laboratory. All Rights reserved. See files
 // LICENSE and NOTICE for details. LLNL-CODE-806117.
@@ -11,7 +12,6 @@
 
 #include "par_mg.hpp"
 // #include "voxel_integ.hpp"
-// #include "../../fem/picojson.h"
 
 namespace mfem
 {

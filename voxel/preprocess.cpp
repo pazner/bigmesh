@@ -2,7 +2,8 @@
 #include "optparser.hpp"
 #include "tic_toc.hpp"
 #include "par_mg.hpp"
-#include "picojson.h"
+
+#include <fstream>
 
 #include <sys/stat.h>  // mkdir
 
@@ -12,17 +13,15 @@ using namespace mfem;
 void SavePartitionedMesh(const string &prefix,
                          Mesh &mesh,
                          int64_t np,
-                         int64_t *partitioning)
+                         const Array<int64_t> &partitioning)
 {
    MeshPartitioner partitioner(mesh, np, partitioning);
-   MeshPart mesh_part;
    for (int64_t i = 0; i < np; i++)
    {
-      partitioner.ExtractPart(i, mesh_part);
 
       ofstream f(MakeParFilename(prefix + ".mesh.", i));
       f.precision(16);
-      mesh_part.Print(f);
+      partitioner.WritePart(i, f);
    }
 }
 
@@ -98,8 +97,7 @@ int main(int argc, char *argv[])
    // Partition the fine mesh
    tic_toc.Restart();
    cout << "Partitioning... " << flush;
-   Array<int64_t> partitioning(mesh->GeneratePartitioning(np), mesh->GetNE(),
-                               true);
+   auto partitioning = mesh->GeneratePartitioning(np);
    cout << "Done. " << tic_toc.RealTime() << endl;
 
    cout << "\n";
@@ -162,11 +160,8 @@ int main(int argc, char *argv[])
    cout << endl;
 
    {
-      picojson::object info;
-      info["np"] = picojson::value(double(np));
-      info["nlevels"] = picojson::value(double(level + 1));
       ofstream f(dir + "/info.json");
-      f << picojson::value(info) << '\n';
+      f << "{\"nlevels\":" << level + 1 << ",\"np\":" << np << "}\n";
    }
 
    return 0;

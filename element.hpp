@@ -14,9 +14,7 @@
 
 #include "array.hpp"
 #include "table.hpp"
-#include "densemat.hpp"
 #include "geom.hpp"
-#include "hash.hpp"
 
 namespace mfem
 {
@@ -85,18 +83,6 @@ public:
 
    /// Mark the longest edge by assuming/changing the order of the vertices.
    virtual void MarkEdge(const DSTable &v_to_v, const int64_t *length) {}
-
-   /// Return 1 if the element needs refinement in order to get conforming mesh.
-   virtual int64_t NeedRefinement(HashTable<Hashed2> &v_to_v) const { return 0; }
-
-   /// Set current coarse-fine transformation number.
-   virtual void ResetTransform(int64_t tr) {}
-
-   /// Add 'tr' to the current chain of coarse-fine transformations.
-   virtual void PushTransform(int64_t tr) {}
-
-   /// Return current coarse-fine transformation.
-   virtual unsigned GetTransform() const { return 0; }
 
    /// @note The returned object should be deleted by the caller.
    virtual Element *Duplicate(Mesh *m) const = 0;

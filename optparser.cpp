@@ -10,7 +10,7 @@
 // CONTRIBUTING.md for details.
 
 #include "optparser.hpp"
-#include "vector.hpp"
+#include <cstring>
 #include <cctype>
 
 namespace mfem
@@ -45,106 +45,6 @@ int isValidAsInt(char * s)
    }
 
    return 1;
-}
-
-int isValidAsDouble(char * s)
-{
-   // A valid floating point number for atof using the "C" locale is formed by
-   // - an optional sign character (+ or -),
-   // - followed by a sequence of digits, optionally containing a decimal-point
-   //   character (.),
-   // - optionally followed by an exponent part (an e or E character followed by
-   //   an optional sign and a sequence of digits).
-
-   if ( s == NULL || *s == '\0' )
-   {
-      return 0;   // Empty string
-   }
-
-   if ( *s == '+' || *s == '-' )
-   {
-      ++s;
-   }
-
-   if ( *s == '\0')
-   {
-      return 0;   // sign character only
-   }
-
-   while (*s)
-   {
-      if (!isdigit(*s))
-      {
-         break;
-      }
-      ++s;
-   }
-
-   if (*s == '\0')
-   {
-      return 1;   // s = "123"
-   }
-
-   if (*s == '.')
-   {
-      ++s;
-      while (*s)
-      {
-         if (!isdigit(*s))
-         {
-            break;
-         }
-         ++s;
-      }
-      if (*s == '\0')
-      {
-         return 1;   // this is a fixed point double s = "123." or "123.45"
-      }
-   }
-
-   if (*s == 'e' || *s == 'E')
-   {
-      ++s;
-      return isValidAsInt(s);
-   }
-   else
-   {
-      return 0;   // we have encounter a wrong character
-   }
-}
-
-void parseArray(char * str, Array<int> & var)
-{
-   var.SetSize(0);
-   std::stringstream input(str);
-   int val;
-   while ( input >> val)
-   {
-      var.Append(val);
-   }
-}
-
-void parseVector(char * str, Vector & var)
-{
-   int nentries = 0;
-   real_t val;
-   {
-      std::stringstream input(str);
-      while ( input >> val)
-      {
-         ++nentries;
-      }
-   }
-
-   var.SetSize(nentries);
-   {
-      nentries = 0;
-      std::stringstream input(str);
-      while ( input >> val)
-      {
-         var(nentries++) = val;
-      }
-   }
 }
 
 void OptionsParser::Parse()
@@ -199,13 +99,6 @@ void OptionsParser::Parse()
                   isValid = isValidAsInt(argv[i]);
                   *(int *)(options[j].var_ptr) = atoi(argv[i++]);
                   break;
-               case DOUBLE:
-                  isValid = isValidAsDouble(argv[i]);
-                  *(real_t *)(options[j].var_ptr) = atof(argv[i++]);
-                  break;
-               case STRING:
-                  *(const char **)(options[j].var_ptr) = argv[i++];
-                  break;
                case STD_STRING:
                   *(std::string *)(options[j].var_ptr) = argv[i++];
                   break;
@@ -216,12 +109,6 @@ void OptionsParser::Parse()
                case DISABLE:
                   *(bool *)(options[j].var_ptr) = false;
                   option_check[j-1] = 1;  // Do not allow the ENABLE Option
-                  break;
-               case ARRAY:
-                  parseArray(argv[i++], *(Array<int>*)(options[j].var_ptr) );
-                  break;
-               case VECTOR:
-                  parseVector(argv[i++], *(Vector*)(options[j].var_ptr) );
                   break;
             }
 
@@ -271,49 +158,9 @@ void OptionsParser::WriteValue(const Option &opt, std::ostream &os)
          os << *(int *)(opt.var_ptr);
          break;
 
-      case DOUBLE:
-         os << *(real_t *)(opt.var_ptr);
-         break;
-
-      case STRING:
-         os << *(const char **)(opt.var_ptr);
-         break;
-
       case STD_STRING:
          out << *(std::string *)(opt.var_ptr);
          break;
-
-      case ARRAY:
-      {
-         Array<int> &list = *(Array<int>*)(opt.var_ptr);
-         os << '\'';
-         if (list.Size() > 0)
-         {
-            os << list[0];
-         }
-         for (int i = 1; i < list.Size(); i++)
-         {
-            os << ' ' << list[i];
-         }
-         os << '\'';
-         break;
-      }
-
-      case VECTOR:
-      {
-         Vector &list = *(Vector*)(opt.var_ptr);
-         os << '\'';
-         if (list.Size() > 0)
-         {
-            os << list(0);
-         }
-         for (int i = 1; i < list.Size(); i++)
-         {
-            os << ' ' << list(i);
-         }
-         os << '\'';
-         break;
-      }
 
       default: // provide a default to suppress warning
          break;
@@ -400,10 +247,7 @@ void OptionsParser::PrintHelp(ostream &os) const
    static const char *seprtr = ", ";
    static const char *descr_sep = "\n\t";
    static const char *line_sep = "";
-   static const char *types[] = { " <int>", " <double>", " <string>",
-                                  " <string>", "", "", " '<int>...'",
-                                  " '<double>...'"
-                                };
+   static const char *types[] = { " <int>", " <string>", "", "" };
 
    os << indent << "-h" << seprtr << "--help" << descr_sep
       << "Print this help message and exit.\n" << line_sep;

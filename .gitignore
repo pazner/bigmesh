@@ -6,3 +6,5 @@ libbigmesh.a
 partition/partition
 voxel/preprocess
 voxel/Voxel
+*.d
+/.deps/

@@ -1,53 +1,9 @@
+#include <cmath>
 #include "voxel_mesh.hpp"
 #include "geom.hpp"
 
 namespace mfem
 {
-
-int64_t FindComponents(const Table &elem_elem, Array<int64_t> &component)
-{
-   const int64_t num_elem = elem_elem.Size();
-   const int64_t *i_elem_elem = elem_elem.GetI();
-   const int64_t *j_elem_elem = elem_elem.GetJ();
-
-   component.SetSize(num_elem);
-   component = -1;
-
-   Array<int64_t> elem_stack(num_elem);
-
-   int64_t num_comp = 0;
-
-   int64_t stack_p = 0;
-   int64_t stack_top_p = 0; // points to the first unused element in the stack
-   for (int64_t elem = 0; elem < num_elem; elem++)
-   {
-      if (component[elem] >= 0) { continue; }
-
-      component[elem] = num_comp;
-      ++num_comp;
-
-      elem_stack[stack_top_p++] = elem;
-
-      for ( ; stack_p < stack_top_p; stack_p++)
-      {
-         const int64_t i = elem_stack[stack_p];
-         for (int64_t j = i_elem_elem[i]; j < i_elem_elem[i+1]; j++)
-         {
-            const int64_t k = j_elem_elem[j];
-            if (component[k] < 0)
-            {
-               component[k] = component[i];
-               elem_stack[stack_top_p++] = k;
-            }
-            else if (component[k] != component[i])
-            {
-               MFEM_ABORT("");
-            }
-         }
-      }
-   }
-   return num_comp;
-}
 
 VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
 {
@@ -56,7 +12,7 @@ VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
    // h = GetElementSize(0);
    {
       Array<int64_t> verts;
-      GetElementVertices(0, verts);
+      GetElement(0)->GetVertices(verts);
       h = 0.0;
       for (int d = 0; d < spaceDim; ++d)
       {
@@ -65,9 +21,9 @@ VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
    }
    // SetCurvature(0);
 
+   BuildGraph(false, &boundary_side);
    Array<int64_t> components;
-   const int64_t n_components = FindComponents(ElementToElementTable(),
-                                               components);
+   const int64_t n_components = FindComponents(components);
    std::cout << "Found " << n_components << " connected components.\n";
    if (n_components > 1)
    {
@@ -90,23 +46,24 @@ VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
          }
          else
          {
-            FreeElement(elements[i]);
+            delete elements[i];
          }
       }
       mfem::Swap(elements, new_elements);
       NumOfElements = j;
 
       // TODO: retain boundary attributes
+      for (auto *b : boundary) { delete b; }
       boundary.DeleteAll();
       NumOfBdrElements = 0;
 
-      DeleteTables();
-      RemoveUnusedVertices();
-      FinalizeMesh();
+      cell_neighbors.reset();
+      CompactUnusedVertices();
+      BuildGraph(true, &boundary_side);
    }
 
-   Vector mmin, mmax;
-   GetBoundingBox(mmin, mmax, 0);
+   std::array<double,3> mmin, mmax;
+   GetBoundingBox(mmin, mmax);
 
    n.resize(Dim);
    for (int64_t i = 0; i < Dim; ++i) { n[i] = std::ceil((mmax[i] - mmin[i])/h); }
@@ -120,7 +77,7 @@ VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
    }
 
 
-   Vector center;
+   std::array<double,3> center;
    std::vector<int64_t> center_idx(Dim);
    idx2lex.resize(NumOfElements);
    for (int64_t i = 0; i < NumOfElements; ++i)
@@ -141,7 +98,7 @@ VoxelMesh::VoxelMesh(const std::string &filename) : Mesh(filename)
 }
 
 VoxelMesh::VoxelMesh(double h_, const std::vector<int64_t> &n_)
-   : Mesh(n_.size(), 0, 0), h(h_), n(n_) { }
+   : Mesh(n_.size()), h(h_), n(n_) { }
 
 VoxelMesh VoxelMesh::Coarsen() const
 {
@@ -248,8 +205,12 @@ VoxelMesh VoxelMesh::Coarsen() const
       }
    }
 
-   // Get the vertex integration rule for the geometry
-   const IntegrationRule &ir = *Geometries.GetVertices(GetElementGeometry(0));
+   // MFEM numbers the four corners around each xy face, starting at (0,0).
+   static constexpr int corners[8][3] =
+   {
+      {0,0,0}, {1,0,0}, {1,1,0}, {0,1,0},
+      {0,0,1}, {1,0,1}, {1,1,1}, {0,1,1}
+   };
 
    // Having added all the (potential) coarse mesh vertices, we now add the
    // coarse mesh elements
@@ -262,20 +223,17 @@ VoxelMesh VoxelMesh::Coarsen() const
       const int64_t lin_idx = lex.LinearIndex(new_n);
       if (coarsened_mesh.lex2idx.find(lin_idx) == coarsened_mesh.lex2idx.end())
       {
-         const int64_t attr = GetAttribute(ie);
+         const int64_t attr = GetElement(ie)->GetAttribute();
          coarsened_mesh.lex2idx[lin_idx] = coarsened_mesh.NumOfElements;
          coarsened_mesh.idx2lex.push_back(lex);
 
-         std::vector<int64_t> el_vert(ir.Size());
-         for (int64_t iv = 0; iv < ir.Size(); ++iv)
+         std::array<int64_t,8> el_vert;
+         for (int64_t iv = 0; iv < (1 << Dim); ++iv)
          {
-            std::array<double,3> ip;
-            ir[iv].Get(ip.data(), Dim);
-            for (int64_t d = 0; d < Dim; ++d) { lex.coords[d] += ip[d]; }
-            const int64_t v_lin_idx = lex.LinearIndex(new_n_vert);
+            LexIndex corner = lex;
+            for (int64_t d = 0; d < Dim; ++d) { corner.coords[d] += corners[iv][d]; }
+            const int64_t v_lin_idx = corner.LinearIndex(new_n_vert);
             el_vert[iv] = lex2vert.at(v_lin_idx);
-            // Reset
-            for (int64_t d = 0; d < Dim; ++d) { lex.coords[d] -= ip[d]; }
          }
 
          if (Dim == 1) { MFEM_ABORT("To be implemented"); }
@@ -285,8 +243,9 @@ VoxelMesh VoxelMesh::Coarsen() const
       }
    }
 
-   coarsened_mesh.RemoveUnusedVertices();
-   coarsened_mesh.FinalizeMesh();
+   coarsened_mesh.CompactUnusedVertices();
+   coarsened_mesh.BuildGraph(true, &coarsened_mesh.boundary_side);
+   coarsened_mesh.cell_neighbors.reset();
 
    const int64_t ngrid = pow(2,
                              Dim); // number of fine elements per coarse elements
@@ -294,19 +253,17 @@ VoxelMesh VoxelMesh::Coarsen() const
    std::unordered_map<int64_t,std::unordered_map<int64_t,int64_t>> el_to_bdr_attr;
    for (int64_t ib = 0; ib < GetNBE(); ++ib)
    {
-      const int64_t attr = GetBdrAttribute(ib);
-      int64_t ie, info;
-      GetBdrElementAdjacentElement(ib, ie, info);
-      const int64_t local_side = info/64; // decode info
+      const int64_t attr = GetBdrElement(ib)->GetAttribute();
+      const int64_t ie = boundary_owner[ib];
+      const int64_t local_side = boundary_side[ib];
       el_to_bdr_attr[ie][local_side] = attr;
    }
 
    for (int64_t ib = 0; ib < coarsened_mesh.GetNBE(); ++ib)
    {
       int64_t attr = -1;
-      int64_t ie, info;
-      coarsened_mesh.GetBdrElementAdjacentElement(ib, ie, info);
-      const int64_t local_side = info/64;
+      const int64_t ie = coarsened_mesh.boundary_owner[ib];
+      const int64_t local_side = coarsened_mesh.boundary_side[ib];
       LexIndex lex = coarsened_mesh.GetLexicographicIndex(ie);
       LexIndex shifted_lex = lex;
       // Convert from coarse lexicographic index to fine index
@@ -346,7 +303,7 @@ VoxelMesh VoxelMesh::Coarsen() const
          }
       }
       MFEM_VERIFY(attr >= 0, "");
-      coarsened_mesh.SetBdrAttribute(ib, attr);
+      coarsened_mesh.GetBdrElement(ib)->SetAttribute(attr);
    }
 
    return coarsened_mesh;

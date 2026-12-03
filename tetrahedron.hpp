@@ -33,7 +33,6 @@ protected:
        3. The rest is free for now. **/
    int64_t refinement_flag;
 
-   unsigned transform;
 
 public:
    typedef Geometry::Constants<Geometry::TETRAHEDRON> geom_t;
@@ -42,7 +41,7 @@ public:
    enum { TYPE_PU=0, TYPE_A=1, TYPE_PF=2, TYPE_O=3, TYPE_M=4 };
 
    Tetrahedron() : Element(Geometry::TETRAHEDRON)
-   { refinement_flag = 0; transform = 0; }
+   { refinement_flag = 0; }
 
    /// Constructs tetrahedron by specifying the indices and the attribute.
    Tetrahedron(const int64_t *ind, int64_t attr = 1);
@@ -70,23 +69,11 @@ public:
 
    void SetRefinementFlag(int64_t rf) { refinement_flag = rf; }
 
-   /// Return 1 if the element needs refinement in order to get conforming mesh.
-   int64_t NeedRefinement(HashTable<Hashed2> &v_to_v) const override;
 
    /** Reorder the vertices so that the longest edge is from vertex 0
        to vertex 1. If called it should be once from the mesh constructor,
        because the order may be used later for setting the edges. **/
    void MarkEdge(const DSTable &v_to_v, const int64_t *length) override;
-
-   void ResetTransform(int64_t tr) override { transform = tr; }
-   unsigned GetTransform() const override { return transform; }
-
-   /// Add 'tr' to the current chain of coarse-fine transformations.
-   void PushTransform(int64_t tr) override
-   { transform = (transform << 3) | (tr + 1); }
-
-   /// Calculate point matrix corresponding to a chain of transformations.
-   static void GetPointMatrix(unsigned transform, DenseMatrix &pm);
 
    /// Get the indices defining the vertices.
    void GetVertices(Array<int64_t> &v) const override;

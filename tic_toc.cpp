@@ -12,6 +12,7 @@
 #include "tic_toc.hpp"
 
 #include <ctime>
+#include <chrono>
 
 namespace mfem
 {
@@ -22,6 +23,9 @@ namespace internal
 class StopWatch
 {
 private:
+   using Clock = std::chrono::steady_clock;
+   Clock::time_point start_wall;
+   Clock::duration wall_time{};
    std::clock_t user_time, start_utime;
    short Running;
 
@@ -46,9 +50,11 @@ StopWatch::StopWatch()
 inline void StopWatch::Clear()
 {
    user_time = 0;
+   wall_time = Clock::duration::zero();
    if (Running)
    {
       start_utime = std::clock();
+      start_wall = Clock::now();
    }
 }
 
@@ -56,6 +62,7 @@ inline void StopWatch::Start()
 {
    if (Running) { return; }
    start_utime = std::clock();
+   start_wall = Clock::now();
    Running = 1;
 }
 
@@ -63,6 +70,7 @@ inline void StopWatch::Stop()
 {
    if (!Running) { return; }
    user_time += ( std::clock() - start_utime );
+   wall_time += Clock::now() - start_wall;
    Running = 0;
 }
 
@@ -73,7 +81,8 @@ inline double StopWatch::Resolution()
 
 inline double StopWatch::RealTime()
 {
-   return UserTime();
+   const auto elapsed = Running ? wall_time + (Clock::now() - start_wall) : wall_time;
+   return std::chrono::duration<double>(elapsed).count();
 }
 
 inline double StopWatch::UserTime()
